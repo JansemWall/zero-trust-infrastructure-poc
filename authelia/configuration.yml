@@ -1,0 +1,36 @@
+server:
+  address: tcp://0.0.0.0:9091
+
+log:
+  level: info
+
+identity_validation:
+  reset_password:
+    jwt_secret: ""
+
+default_2fa_method: totp
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+
+access_control:
+  default_policy: deny
+  rules:
+    - domain: "app.domain.local"
+      policy: two_factor
+
+session:
+  secret: ""
+  redis:
+    host: authelia-redis
+    port: 6379
+
+storage:
+  encryption_key: ""
+  local:
+    path: /config/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /config/notification.txt

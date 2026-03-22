@@ -1,0 +1,63 @@
+services:
+  traefik:
+    image: traefik:v3.1
+    container_name: traefik
+    command:
+      - --api.dashboard=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.middlewares.mfa-auth.forwardauth.address=http://authelia:9091/api/authz/forward-auth
+      - traefik.http.middlewares.mfa-auth.forwardauth.trustForwardHeader=true
+      - traefik.http.middlewares.mfa-auth.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Email
+    networks:
+      - proxy
+
+  redis:
+    image: redis:7-alpine
+    container_name: authelia-redis
+    networks:
+      - proxy
+
+  authelia:
+    image: authelia/authelia:4.38
+    container_name: authelia
+    environment:
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET: ${AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET}
+      AUTHELIA_SESSION_SECRET: ${AUTHELIA_SESSION_SECRET}
+      AUTHELIA_STORAGE_ENCRYPTION_KEY: ${AUTHELIA_STORAGE_ENCRYPTION_KEY}
+    volumes:
+      - ./authelia/configuration.yml:/config/configuration.yml:ro
+      - ./authelia/users_database.yml:/config/users_database.yml:ro
+    depends_on:
+      - redis
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.authelia.rule=Host(`auth.${BASE_DOMAIN:-domain.local}`)
+      - traefik.http.routers.authelia.entrypoints=web
+      - traefik.http.services.authelia.loadbalancer.server.port=9091
+    networks:
+      - proxy
+
+  webapp:
+    image: nginxdemos/hello:plain-text
+    container_name: webapp
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.webapp.rule=Host(`app.${BASE_DOMAIN:-domain.local}`)
+      - traefik.http.routers.webapp.entrypoints=web
+      - traefik.http.routers.webapp.middlewares=mfa-auth@docker
+      - traefik.http.services.webapp.loadbalancer.server.port=80
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy

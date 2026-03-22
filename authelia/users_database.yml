@@ -1,0 +1,7 @@
+users:
+  admin:
+    displayname: "Platform Admin"
+    email: "admin@domain.local"
+    password: "$argon2id$v=19$m=65536,t=3,p=4$R2VuZXJpY1NhbHQ$R2VuZXJpY0hhc2hWYWx1ZQ"
+    groups:
+      - platform-engineers
